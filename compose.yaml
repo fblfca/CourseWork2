@@ -1,0 +1,31 @@
+# Учебный PostgreSQL 18 для бизнес-схемы и мониторинга запросов.
+# При первом запуске образ выполняет db/01_retail_schema.sql,
+# db/02_monitoring_schema.sql и db/03_init_collector.sh по порядку.
+# Значения паролей берутся из .env; пример и команды находятся в README.md.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: coursework
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
+      COLLECTOR_PASSWORD: ${COLLECTOR_PASSWORD:?Задайте COLLECTOR_PASSWORD в .env}
+    # Расширение загружается до старта сервера; SQL создаёт его в базе.
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "compute_query_id=on"]
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./db/01_retail_schema.sql:/docker-entrypoint-initdb.d/01_retail_schema.sql:ro
+      - ./db/02_monitoring_schema.sql:/docker-entrypoint-initdb.d/02_monitoring_schema.sql:ro
+      - ./db/03_init_collector.sh:/docker-entrypoint-initdb.d/03_init_collector.sh:ro
+      - ./db/tests:/project-tests:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d coursework"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+# Именованный том сохраняет данные между обычными перезапусками Compose.
+volumes:
+  postgres_data:
