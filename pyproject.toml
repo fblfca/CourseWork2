@@ -1,0 +1,26 @@
+# Зависимости и настройки Python-проекта мониторинга PostgreSQL.
+# Используется для установки приложения из каталога app и запуска тестов tests;
+# инструкция по установке и настройке находится в README.md. Зависимости API
+# будут добавлены вместе с соответствующим самостоятельным этапом.
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "coursework-query-monitor"
+version = "0.1.0"
+description = "Сбор и анализ статистики запросов PostgreSQL"
+requires-python = ">=3.14,<3.15"
+dependencies = ["SQLAlchemy>=2.0,<2.1", "psycopg[binary]>=3.2,<4"]
+
+# Дополнительные зависимости нужны только при разработке и проверке проекта.
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Интеграционные тесты запускаются только при явном указании адреса тестовой БД.
+markers = ["integration: проверка на выделенной базе PostgreSQL"]

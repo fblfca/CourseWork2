@@ -1,6 +1,6 @@
 # Учебный PostgreSQL 18 для бизнес-схемы и мониторинга запросов.
 # При первом запуске образ выполняет db/01_retail_schema.sql,
-# db/02_monitoring_schema.sql и db/03_init_collector.sh по порядку.
+# db/02_monitoring_schema.sql, db/03_init_collector.sh и миграцию 04 по порядку.
 # Значения паролей берутся из .env; пример и команды находятся в README.md.
 services:
   db:
@@ -19,6 +19,7 @@ services:
       - ./db/01_retail_schema.sql:/docker-entrypoint-initdb.d/01_retail_schema.sql:ro
       - ./db/02_monitoring_schema.sql:/docker-entrypoint-initdb.d/02_monitoring_schema.sql:ro
       - ./db/03_init_collector.sh:/docker-entrypoint-initdb.d/03_init_collector.sh:ro
+      - ./db/04_snapshot_stats_since.sql:/docker-entrypoint-initdb.d/04_snapshot_stats_since.sql:ro
       - ./db/tests:/project-tests:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d coursework"]
