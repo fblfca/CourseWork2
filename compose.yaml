@@ -21,6 +21,7 @@ services:
       - ./db/03_init_collector.sh:/docker-entrypoint-initdb.d/03_init_collector.sh:ro
       - ./db/04_snapshot_stats_since.sql:/docker-entrypoint-initdb.d/04_snapshot_stats_since.sql:ro
       - ./db/tests:/project-tests:ro
+      - ./db/05_seed_retail.sql:/project-workload/05_seed_retail.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d coursework"]
       interval: 5s

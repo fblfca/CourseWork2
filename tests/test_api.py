@@ -31,6 +31,16 @@ def test_validation_and_openapi():
         app.dependency_overrides.clear()
 
 
+def test_dashboard_and_local_resources():
+    # Шаблон и стили доступны локально без подключения к внешним серверам.
+    client = TestClient(app)
+    response = client.get('/')
+    assert response.status_code == 200 and 'Обзор запросов' in response.text
+    assert client.get('/static/dashboard.js').status_code == 200
+    assert client.get('/static/dashboard.css').status_code == 200
+    assert client.get('/static/vendor/bootstrap.min.css').status_code == 200
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(not os.getenv('TEST_DATABASE_URL') or not os.getenv('TEST_COLLECTOR_URL'),
                     reason='Не настроена выделенная тестовая база')

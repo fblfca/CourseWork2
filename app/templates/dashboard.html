@@ -1,0 +1,64 @@
+{# Рабочая страница мониторинга: рейтинг, уведомления и настройка правил.
+   Отображается обработчиком app/api.py; действия выполняет app/static/dashboard.js,
+   оформление задают dashboard.css и локальный Bootstrap. Данные не встраиваются
+   в HTML: они загружаются из REST API после открытия страницы. #}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Мониторинг производительности запросов PostgreSQL">
+  <title>Мониторинг запросов</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='dashboard.css') }}">
+  <script src="{{ url_for('static', path='dashboard.js') }}" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview"><span class="brand-mark">Q<span>.</span></span><span>Query<span class="brand-light">Watch</span><small>МОНИТОРИНГ ЗАПРОСОВ</small></span></a>
+      <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+      <nav class="side-nav" aria-label="Разделы">
+        <a href="#overview" class="nav-item active" data-view="overview"><span class="nav-icon">◫</span> Обзор</a>
+        <a href="#alerts" class="nav-item" data-view="alerts"><span class="nav-icon">◉</span> Уведомления <span class="nav-count" id="nav-alert-count">—</span></a>
+        <a href="#rules" class="nav-item" data-view="rules"><span class="nav-icon">☷</span> Правила</a>
+      </nav>
+      <div class="sidebar-bottom"><span class="status-dot" id="side-dot"></span><span id="side-status">Проверка соединения</span><small>POSTGRESQL</small></div>
+    </aside>
+    <main class="main-area">
+      <header class="topbar"><div><span class="topbar-label">ТОРГОВАЯ СЕТЬ</span><span class="topbar-separator">/</span><span id="breadcrumb">Обзор</span></div><div class="topbar-right"><span class="topbar-tag">МОНИТОРИНГ</span><a href="/docs" target="_blank" rel="noopener">API ↗</a></div></header>
+      <div class="content-wrap">
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+        {# Основные показатели и фильтры рейтинга запросов. #}
+        <section id="overview" class="view" aria-labelledby="overview-title">
+          <div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span> ПРОИЗВОДИТЕЛЬНОСТЬ БАЗЫ ДАННЫХ</div><h1 id="overview-title">Обзор запросов<span class="heading-dot">.</span></h1><p>Следите за нагрузкой и находите запросы, требующие внимания.</p></div><button class="btn primary-action" id="collect-button" type="button"><span>↻</span> Собрать данные</button></div>
+          <div class="summary-grid">
+            <article class="summary-card"><div class="card-label">ИСТОЧНИК ДАННЫХ <span>↗</span></div><div class="summary-value" id="database-name">—</div><div class="summary-foot"><span class="status-dot" id="db-dot"></span><span id="database-status">Проверка соединения</span></div></article>
+            <article class="summary-card"><div class="card-label">ПОСЛЕДНИЙ СБОР <span>◷</span></div><div class="summary-value summary-time" id="last-collection">—</div><div class="summary-foot">Время последнего снимка</div></article>
+            <article class="summary-card"><div class="card-label">НОВЫЕ УВЕДОМЛЕНИЯ <span>↗</span></div><div class="summary-value" id="new-alert-count">—</div><div class="summary-foot">Требуют просмотра</div></article>
+          </div>
+          <div class="section-heading"><div><div class="eyebrow muted">АНАЛИЗ НАГРУЗКИ</div><h2>Рейтинг запросов <span class="section-count" id="interval-count">—</span></h2><p>Показатели рассчитаны между соседними снимками.</p></div><button type="button" class="text-action" id="refresh-overview">Обновить ↻</button></div>
+          <div class="panel">
+            <form id="interval-filter" class="filter-bar">
+              <label>МЕТРИКА<select id="interval-metric" class="form-select"><option value="total_exec_ms">Суммарное время</option><option value="mean_exec_ms">Среднее время</option><option value="calls_per_minute">Вызовов в минуту</option><option value="shared_blks_read">Прочитано блоков</option><option value="temp_blks_written">Временных блоков</option></select></label>
+              <label>ОТ<input type="datetime-local" id="interval-start" class="form-control"></label><label>ДО<input type="datetime-local" id="interval-end" class="form-control"></label>
+              <label>МИНИМУМ<input type="number" id="interval-minimum" class="form-control" min="0" step="any" value="0"></label><button class="btn filter-button" type="submit">Применить</button>
+            </form>
+            <div class="table-responsive"><table class="data-table"><thead><tr><th>ЗАПРОС</th><th>ВЫЗОВЫ</th><th>ВРЕМЯ, МС</th><th>СРЕДНЕЕ, МС</th><th>БЛОКИ</th><th>ИНТЕРВАЛ</th><th></th></tr></thead><tbody id="interval-body"></tbody></table></div>
+            <div id="interval-empty" class="empty-state" hidden></div><div class="table-footer"><span id="interval-page">Страница 1</span><div><button class="pager" id="interval-prev" type="button" aria-label="Предыдущая страница">←</button><button class="pager" id="interval-next" type="button" aria-label="Следующая страница">→</button></div></div>
+          </div>
+          <div class="hint"><span>i</span><p><strong>Как читать показатели</strong><br>Первый снимок служит точкой отсчёта. Рейтинг появится, когда запросы будут выполнены между двумя сборами.</p></div>
+        </section>
+        {# История уведомлений с фильтром и сменой статуса. #}
+        <section id="alerts" class="view" hidden aria-labelledby="alerts-title"><div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span> ИСТОРИЯ СОБЫТИЙ</div><h1 id="alerts-title">Уведомления<span class="heading-dot">.</span></h1><p>Срабатывания правил и их текущий статус.</p></div><button type="button" class="btn secondary-action" id="refresh-alerts">Обновить ↻</button></div><div class="panel"><form id="alert-filter" class="filter-bar"><label>СТАТУС<select id="alert-status-filter" class="form-select"><option value="">Все статусы</option><option value="new">Новые</option><option value="acknowledged">Просмотрены</option><option value="resolved">Закрыты</option></select></label><label>ОТ<input type="datetime-local" id="alert-start" class="form-control"></label><label>ДО<input type="datetime-local" id="alert-end" class="form-control"></label><button class="btn filter-button" type="submit">Применить</button></form><div class="table-responsive"><table class="data-table"><thead><tr><th>ПРАВИЛО / ЗАПРОС</th><th>ЗНАЧЕНИЕ</th><th>УРОВЕНЬ</th><th>ВРЕМЯ</th><th>СТАТУС</th></tr></thead><tbody id="alert-body"></tbody></table></div><div id="alert-empty" class="empty-state" hidden></div><div class="table-footer"><span id="alert-page">Страница 1</span><div><button class="pager" id="alert-prev" type="button" aria-label="Предыдущая страница">←</button><button class="pager" id="alert-next" type="button" aria-label="Следующая страница">→</button></div></div></div></section>
+        {# Редактор передаёт серверу полный набор полей правила. #}
+        <section id="rules" class="view" hidden aria-labelledby="rules-title"><div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span> НАСТРОЙКА КОНТРОЛЯ</div><h1 id="rules-title">Правила<span class="heading-dot">.</span></h1><p>Определите, какая нагрузка требует внимания.</p></div><button type="button" class="btn primary-action" id="new-rule">＋ Новое правило</button></div><div class="panel"><div class="panel-title"><div><h2>Пороговые правила</h2><p>Уведомление создаётся при выполнении включённого условия.</p></div><button type="button" class="text-action" id="refresh-rules">Обновить ↻</button></div><div class="table-responsive"><table class="data-table"><thead><tr><th>ПРАВИЛО</th><th>МЕТРИКА</th><th>ПОРОГ</th><th>УРОВЕНЬ</th><th>СОСТОЯНИЕ</th><th></th></tr></thead><tbody id="rule-body"></tbody></table></div><div id="rule-empty" class="empty-state" hidden></div></div></section>
+      </div>
+      <footer class="page-footer"><span>QUERYWATCH <span> / </span> МОНИТОРИНГ ЗАПРОСОВ</span><span>POSTGRESQL · УЧЕБНЫЙ ПРОЕКТ</span></footer>
+    </main>
+  </div>
+  <dialog id="snapshot-dialog" class="app-dialog"><div class="dialog-header"><div><div class="eyebrow muted">СНИМОК ЗАПРОСА</div><h2>Подробные показатели</h2></div><button type="button" class="close-dialog" data-close="snapshot-dialog" aria-label="Закрыть">×</button></div><div id="snapshot-content"></div></dialog>
+  <dialog id="rule-dialog" class="app-dialog"><div class="dialog-header"><div><div class="eyebrow muted">НАСТРОЙКА КОНТРОЛЯ</div><h2 id="rule-dialog-title">Новое правило</h2></div><button type="button" class="close-dialog" data-close="rule-dialog" aria-label="Закрыть">×</button></div><form id="rule-form" class="rule-form"><input type="hidden" id="rule-id"><div id="rule-error" class="notice error" role="alert" hidden></div><label>Название<input class="form-control" id="rule-name" maxlength="120" required></label><label>Метрика<select class="form-select" id="rule-metric"><option value="total_exec_ms">Суммарное время, мс</option><option value="mean_exec_ms">Среднее время, мс</option><option value="calls_per_minute">Вызовов в минуту</option><option value="shared_blks_read">Прочитано блоков</option><option value="temp_blks_written">Временных блоков</option></select></label><div class="form-row"><label>Оператор<select class="form-select" id="rule-operator"><option value=">=">Больше или равно</option><option value=">">Больше</option></select></label><label>Порог<input class="form-control" id="rule-threshold" type="number" min="0" step="any" required></label></div><label>Уровень<select class="form-select" id="rule-severity"><option value="info">Информация</option><option value="warning">Предупреждение</option><option value="critical">Критический</option></select></label><label class="check-label"><input id="rule-enabled" type="checkbox" checked> Правило включено</label><div class="dialog-actions"><button type="button" class="btn secondary-action" data-close="rule-dialog">Отмена</button><button type="submit" class="btn primary-action">Сохранить</button></div></form></dialog>
+  {# Диалог и сообщения о действиях доступны с клавиатуры и не требуют внешних скриптов. #}
+</body>
+</html>

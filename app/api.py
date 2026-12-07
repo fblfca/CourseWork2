@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
@@ -58,6 +61,17 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title='Мониторинг запросов', version='0.1.0', lifespan=lifespan)
+
+# HTML-страница и локальные ресурсы используют тот же сервер и API.
+BASE_DIR = Path(__file__).resolve().parent
+app.mount('/static', StaticFiles(directory=BASE_DIR / 'static'), name='static')
+templates = Jinja2Templates(directory=BASE_DIR / 'templates')
+
+
+@app.get('/', include_in_schema=False)
+def dashboard(request: Request):
+    '''Отобразить рабочую страницу мониторинга.'''
+    return templates.TemplateResponse(request=request, name='dashboard.html')
 
 
 def db_engine(request: Request) -> Engine:
