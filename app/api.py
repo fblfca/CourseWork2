@@ -3,7 +3,9 @@
 Предоставляет интервальные метрики, снимки, правила, уведомления, состояние
 источника и ручной сбор. Данные хранятся в таблицах db/02_monitoring_schema.sql;
 для ручного сбора используется app.collector. API_DATABASE_URL и
-COLLECTOR_DATABASE_URL задают отдельные подключения через переменные окружения.
+COLLECTOR_DATABASE_URL задают отдельные подключения через переменные окружения;
+для Compose также поддерживаются настройки PGHOST, PGPORT, PGDATABASE,
+PGUSER, PGPASSWORD и COLLECTOR_PASSWORD без ручного кодирования паролей.
 Проверки находятся в tests/test_api.py, инструкция запуска — в README.md.
 '''
 
@@ -18,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
-from sqlalchemy import create_engine, text
+from sqlalchemy import URL, create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -48,16 +50,30 @@ class AlertStatus(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Подключения создаются при запуске сервера и закрываются при остановке.
-    urls = (os.getenv('API_DATABASE_URL'), os.getenv('COLLECTOR_DATABASE_URL'))
-    if not all(urls):
-        raise RuntimeError('Задайте API_DATABASE_URL и COLLECTOR_DATABASE_URL')
-    app.state.db = create_engine(urls[0], pool_pre_ping=True, connect_args={'connect_timeout': 5})
-    app.state.collector = create_engine(urls[1], pool_pre_ping=True, connect_args={'connect_timeout': 5})
+    api_url, collector_url = connection_urls()
+    app.state.db = create_engine(api_url, pool_pre_ping=True, connect_args={'connect_timeout': 5})
+    app.state.collector = create_engine(collector_url, pool_pre_ping=True, connect_args={'connect_timeout': 5})
     try:
         yield
     finally:
         app.state.db.dispose()
         app.state.collector.dispose()
+
+
+def connection_urls():
+    '''Получить два подключения без вывода секретов и потери спецсимволов.'''
+    api_url, collector_url = os.getenv('API_DATABASE_URL'), os.getenv('COLLECTOR_DATABASE_URL')
+    if api_url or collector_url:
+        if not api_url or not collector_url:
+            raise RuntimeError('Задайте обе строки подключения API и сборщика')
+        return api_url, collector_url
+    admin_password, collector_password = os.getenv('PGPASSWORD'), os.getenv('COLLECTOR_PASSWORD')
+    if not admin_password or not collector_password:
+        raise RuntimeError('Задайте пароли API и сборщика в переменных окружения')
+    common = {'drivername': 'postgresql+psycopg', 'host': os.getenv('PGHOST', '127.0.0.1'),
+              'port': int(os.getenv('PGPORT', '5432')), 'database': os.getenv('PGDATABASE', 'coursework')}
+    return (URL.create(username=os.getenv('PGUSER', 'postgres'), password=admin_password, **common),
+            URL.create(username='monitor_collector', password=collector_password, **common))
 
 
 app = FastAPI(title='Мониторинг запросов', version='0.1.0', lifespan=lifespan)

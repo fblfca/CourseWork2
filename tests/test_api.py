@@ -41,6 +41,24 @@ def test_dashboard_and_local_resources():
     assert client.get('/static/vendor/bootstrap.min.css').status_code == 200
 
 
+def test_compose_connection_settings_preserve_passwords(monkeypatch):
+    # Спецсимволы паролей не должны менять адрес или имя пользователя.
+    from app.api import connection_urls
+    monkeypatch.delenv('API_DATABASE_URL', raising=False)
+    monkeypatch.delenv('COLLECTOR_DATABASE_URL', raising=False)
+    monkeypatch.setenv('PGHOST', 'db')
+    monkeypatch.setenv('PGPASSWORD', 'admin@:/#')
+    monkeypatch.setenv('COLLECTOR_PASSWORD', 'collector@:/#')
+    api_url, collector_url = connection_urls()
+    assert api_url.host == collector_url.host == 'db'
+    assert api_url.password == 'admin@:/#'
+    assert collector_url.password == 'collector@:/#'
+    assert collector_url.username == 'monitor_collector'
+    monkeypatch.setenv('API_DATABASE_URL', 'postgresql+psycopg://localhost/test')
+    with pytest.raises(RuntimeError):
+        connection_urls()
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(not os.getenv('TEST_DATABASE_URL') or not os.getenv('TEST_COLLECTOR_URL'),
                     reason='Не настроена выделенная тестовая база')

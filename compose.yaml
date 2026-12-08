@@ -1,4 +1,4 @@
-# Учебный PostgreSQL 18 для бизнес-схемы и мониторинга запросов.
+# Учебная система мониторинга: PostgreSQL 18, веб-сервер и сборщик.
 # При первом запуске образ выполняет db/01_retail_schema.sql,
 # db/02_monitoring_schema.sql, db/03_init_collector.sh и миграцию 04 по порядку.
 # Значения паролей берутся из .env; пример и команды находятся в README.md.
@@ -23,10 +23,44 @@ services:
       - ./db/tests:/project-tests:ro
       - ./db/05_seed_retail.sql:/project-workload/05_seed_retail.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d coursework"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d coursework"]
       interval: 5s
       timeout: 5s
       retries: 12
+
+  # API и интерфейс публикуются только на локальном компьютере.
+  web:
+    build: .
+    image: coursework-monitor:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: coursework
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
+      COLLECTOR_PASSWORD: ${COLLECTOR_PASSWORD:?Задайте COLLECTOR_PASSWORD в .env}
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+
+  # Сборщик работает отдельно от веб-сервера и повторяет цикл через заданную паузу.
+  collector:
+    build: .
+    image: coursework-monitor:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: coursework
+      PGUSER: monitor_collector
+      PGPASSWORD: ${COLLECTOR_PASSWORD:?Задайте COLLECTOR_PASSWORD в .env}
+    command: ["python", "-m", "app.collector", "--interval", "${COLLECTION_INTERVAL_SECONDS:-60}"]
+    restart: unless-stopped
 
 # Именованный том сохраняет данные между обычными перезапусками Compose.
 volumes:
