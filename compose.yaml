@@ -42,6 +42,15 @@ services:
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
       COLLECTOR_PASSWORD: ${COLLECTOR_PASSWORD:?Задайте COLLECTOR_PASSWORD в .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Задайте ADMIN_PASSWORD}
+      MONITOR_KEY: ${MONITOR_KEY:?Задайте MONITOR_KEY}
+      AUTHOR_NAME: ${AUTHOR_NAME:-}
+      AUTHOR_CONTACT: ${AUTHOR_CONTACT:-}
+      MONITOR_HOME: /home/monitor/reports
+      BACKUP_HOME: /home/monitor/copies
+    volumes:
+      - reports:/home/monitor/reports
+      - copies:/home/monitor/copies
     ports:
       - "127.0.0.1:8000:8000"
     restart: unless-stopped
@@ -65,3 +74,5 @@ services:
 # Именованный том сохраняет данные между обычными перезапусками Compose.
 volumes:
   postgres_data:
+  reports:
+  copies:

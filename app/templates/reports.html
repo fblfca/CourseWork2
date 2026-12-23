@@ -1,0 +1,89 @@
+{# Страницы входа, сведений об авторе и отчётов из app.portal.
+   Jinja экранирует имена и журнал. reports.js отправляет изменения и фильтрует
+   таблицу в браузере. В шаблон не передаются пароли и содержимое файлов. #}
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QueryWatch · Мониторинг PostgreSQL</title>
+<link rel="stylesheet" href="/static/reports.css">
+<script defer src="/static/reports.js"></script></head>
+<body>
+<header><strong>QueryWatch<span>.</span></strong>
+{% if page != 'login' %}
+<a href="/">Рейтинг SQL</a><a href="/reports">Отчёты</a><a href="/about">Об авторе</a>
+<form action="/logout" method="post"><button>Выйти · {{ request.state.user }}</button></form>
+{% endif %}</header>
+<main><output id="message" role="status"></output>
+{% if page == 'login' %}
+<section class="narrow"><small>ТОРГОВАЯ СЕТЬ / POSTGRESQL</small><h1>Вход в мониторинг</h1>
+<form method="post" data-method="POST" action="/api/login">
+<label>Имя пользователя<input name="username" required pattern="[A-Za-z0-9_]{3,32}" autocomplete="username" placeholder="Латиница, цифры и _"></label>
+<label>Пароль<input name="password" type="password" minlength="12" maxlength="128" required autocomplete="current-password" placeholder="От 12 символов"></label>
+<button>Войти</button><button formaction="/api/register" class="light">Создать запись аналитика</button></form></section>
+{% elif page == 'about' %}
+<section class="narrow"><small>ОБ АВТОРЕ</small><h1>{{ author }}</h1>
+<p>Финансовый университет при Правительстве Российской Федерации, группа ИД23-2.</p>
+<p>В ходе работы освоены сбор статистики PostgreSQL на Python, расчёт интервалов между снимками, разработка API на FastAPI и проверка пороговых правил с помощью pytest.</p>
+<p>Работа над проектом с 05.12.2026 по 15.12.2026.</p>
+<p>Контакт · {{ contact }}</p><a href="https://github.com/fblfca/CourseWork2">Репозиторий проекта ↗</a></section>
+{% else %}
+{% set admin = request.state.admin %}
+{% macro fields(r) %}
+<label>Серия отчётов<input name="series" required maxlength="80" value="{{ r.series }}"></label>
+<label>Подразделение<input name="department" required maxlength="60" value="{{ r.department }}"></label>
+<label>Категория<select name="category">{% for k in policy.retention %}<option {{ 'selected' if k==r.category }}>{{ k }}</option>{% endfor %}</select></label>
+{% endmacro %}
+<small>МОНИТОРИНГ / СНИМКИ POSTGRESQL</small><h1>Отчёты о запросах</h1>
+<p>{{ users }} уч. зап. · {{ totals.count }} отч. · {{ totals.rows }} записей · {{ totals.volume }} байт до шифрования</p>
+<section class="grid">
+<div><small>ИНДЕКС ХРАНЕНИЯ</small><b>{{ totals.index if totals.index != none else 'Нет данных' }}</b>
+Дубликаты {{ (totals.duplicate*100)|round(1) }} % · Без обращений {{ (totals.dark*100)|round(1) }} %</div>
+<div><small>ОБЪЁМ ПО КАТЕГОРИЯМ, БАЙТ</small>
+{% for k,v in totals.groups.category.items() %}<p>{{ k }} · {{ v }}<meter max="{{ totals.volume }}" value="{{ v }}"></meter></p>{% else %}<p>Нет отчётов</p>{% endfor %}</div>
+<div><small>ИНДЕКС И ОБЪЁМ ПО ОПЕРАЦИЯМ</small>
+<div class="bars">{% set peak = [history|map(attribute='size')|max|default(0),1]|max %}{% for h in history %}<i style="height:{{ h.index or 0 }}%" title="{{ h.at|date }} · {{ h.index }}"></i><i style="height:{{ h.size*100/peak }}%" title="{{ h.at|date }} · {{ h.size }} Б"></i>{% endfor %}</div>
+Индекс 0–100 · Объём до {{ history|map(attribute='size')|max or 0 }} Б</div></section>
+{% if admin %}
+<form method="post" data-method="POST" action="/api/reports">{{ fields(dict(series='Нагрузка SQL',department='Аналитика')) }}
+<button>Сохранить последний снимок</button></form>{% endif %}
+{# Фильтр работает по каждой видимой записи, включая её подробные метаданные. #}
+<div class="tools"><input type="search" id="search" aria-label="Поиск" placeholder="Серия, тип, объём, дата, SHA-256">
+<select id="order" aria-label="Сортировка"><option value="created">Сначала новые</option><option value="series">По названию</option><option value="size">По объёму</option><option value="access">По обращению</option></select>
+<label><input type="checkbox" id="candidates"> Только кандидаты</label></div>
+<div class="scroll"><table><thead><tr><th>Серия / группа</th><th>Категория</th><th>Байт</th><th>Обращение</th><th>Состояние</th><th>Отчёт</th></tr></thead>
+<tbody id="records">{% for r in items|reverse %}
+<tr data-series="{{ r.series }}" data-size="{{ r.size }}" data-created="{{ r.created }}" data-access="{{ r.access }}" data-candidate="{{ r.candidate|int }}">
+<td><details><summary>{{ r.series }} · № {{ r.batch }}</summary>
+{{ r.id }} · {{ r.owner }} · {{ r.department }} · {{ r.origin }} · Версий {{ r.versions }}<br>
+Создан {{ r.created|date }} · Изменён {{ r.modified|date }}<br>SHA-256 <code>{{ r.sha }}</code>
+{% if admin and not r.archive %}<form method="post" data-method="PUT" action="/api/reports/{{ r.id }}">{{ fields(r) }}<button>Изменить</button></form>{% endif %}</details></td>
+<td>{{ r.category }}</td><td>{{ r.size }}</td><td>{{ r.access|date }}</td>
+<td>{{ 'Архив' if r.archive else 'Активен' }} {{ '· Дубликат ' ~ r.duplicate if r.duplicate else '' }} {{ '· Без обращений' if r.dark else '' }}
+{% if admin and r.archive and r.expired %}<button data-url="/api/reports/{{ r.id }}?confirm=true" data-method="DELETE" data-confirm="Удалить архивный отчёт после резервирования?">Удалить</button>{% endif %}</td>
+<td><a href="/api/reports/{{ r.id }}">JSON ↓</a></td></tr>{% endfor %}</tbody></table>
+<p id="empty" {{ 'hidden' if items }}>Нет подходящих отчётов.</p></div>
+<details><summary>Оценка хранения и качества</summary>
+<p>По форматам {{ totals.groups.kind|dictsort|map('join', ' · ')|join(', ') }} Б. По подразделениям {{ totals.groups.department|dictsort|map('join',' · ')|join(', ') }} Б.</p>
+<p>Возраст в днях · средний {{ totals.average_age|round(2) }}, максимальный {{ totals.max_age|round(2) }}. Коэффициент сжатия {{ totals.compression|round(2) }}.</p>
+{% for k,label in [('copies','Повторные выгрузки'),('expired','Истёк срок'),('missing','Пропуски'),('invalid','Неверные значения'),('anomaly','Противоречия'),('bad','Всего строк с ошибками')] %}
+{{ label }} {{ (100*totals[k])|round(2) }} % · {% endfor %}
+<table><tr><th>Оценка за месяц</th><th>Байт</th><th>Руб.</th><th>кВт·ч</th></tr>
+{% for a in [totals.total,totals.excess,totals.stale,totals.potential]+totals.actions %}
+<tr><td>{{ ['Все отчёты','Дубликаты','Без обращений','Потенциал без пересечений'][loop.index0] if loop.index<=4 else a.action }}</td><td>{{ a.bytes }}</td><td>{{ '%.9g'|format(a.rub) }}</td><td>{{ '%.9g'|format(a.kwh) }}</td></tr>{% endfor %}</table>
+<p>Прогноз относится к логическому объёму. Архив и резервные копии продолжают занимать место.</p></details>
+{% if admin %}
+{# Административные действия повторно проверяются на сервере. #}
+<details><summary>Сроки и удельные показатели</summary><form action="/api/policy" data-method="PUT">
+{% for k,label,v in [('snapshot','Снимок, дней',policy.retention['Снимок']),('control','Контроль, дней',policy.retention['Контроль']),('dark','Без обращений, дней',policy.dark),('budget','Лимит, Б',policy.budget),('price','Руб./ГБ в месяц',policy.price),('energy','кВт·ч/ГБ в месяц',policy.energy)] %}
+<label>{{ label }}<input required name="{{ k }}" type="number" step="any" min="0" value="{{ v }}"></label>{% endfor %}<button>Применить</button></form></details>
+<details><summary>Резервирование отчётов и параметров</summary>
+<button data-url="/api/backups/full">Полная копия</button> <button data-url="/api/backups/delta">Инкрементальная копия</button>
+{% for c in copies %}<p>{{ (c|int / 1000000000)|date }} · {{ c }}
+<button class="light" data-url="/api/backups/verify?name={{ c }}">Проверить</button>
+<button data-url="/api/backups/restore?name={{ c }}&amp;confirm=true" data-confirm="Заменить каталог и параметры выбранной версией?">Восстановить</button></p>{% endfor %}</details>
+<details><summary>Пользователи и журнал изменений</summary>
+{% for name,role in roles.items() %}<p>{{ name }} · {{ 'Администратор' if role=='admin' else 'Аналитик' }}
+{% if name!=request.state.user %}<button data-method="PUT" data-url="/api/roles/{{ name }}?role={{ 'admin' if role=='analyst' else 'analyst' }}" data-confirm="Изменить полномочия пользователя?">Назначить {{ 'администратором' if role=='analyst' else 'аналитиком' }}</button>{% endif %}</p>{% endfor %}
+{% for entry in log %}<p>{{ entry.at|date }} · {{ entry.actor }} · {{ entry.action }}</p>{% endfor %}</details>
+{% endif %}{% endif %}
+</main></body></html>

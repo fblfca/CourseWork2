@@ -13,6 +13,7 @@ const severities = { info: 'Информация', warning: 'Предупреж�
 
 async function request(path, options = {}) {
   const response = await fetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...options.headers } });
+  if (response.status === 401) location.assign('/login');
   if (!response.ok) {
     let message = `Ошибка сервера (${response.status})`;
     try { const body = await response.json(); if (typeof body.detail === 'string') message = body.detail; } catch (_) { /* Ответ может быть не JSON. */ }
@@ -81,7 +82,7 @@ async function loadAlerts() {
   for (const item of rows) {
     const row = node('tr'); const description = cell(row, null, 'query-cell'); description.append(node('strong', item.rule_name), node('span', item.query_text, 'query-text'));
     cell(row, `${formatNumber(item.observed_value)} · ${metricNames[item.metric_code] || item.metric_code}`); cell(row).append(badge(item.severity, severities[item.severity] || item.severity)); cell(row, formatDate(item.detected_at));
-    const select = node('select', null, 'inline-select'); select.setAttribute('aria-label', 'Статус уведомления');
+    const select = node('select', null, 'inline-select'); select.disabled = document.body.dataset.admin !== '1'; select.setAttribute('aria-label', 'Статус уведомления');
     for (const [value, label] of Object.entries(statuses)) { const option = node('option', label); option.value = value; option.selected = value === item.status; select.append(option); }
     select.addEventListener('change', async () => { select.disabled = true; try { await request(`/api/alerts/${item.id}`, { method: 'PATCH', body: JSON.stringify({ status: select.value }) }); await Promise.all([loadAlerts(), loadNewCount()]); showNotice('Статус уведомления обновлён.'); } catch (error) { select.value = item.status; handleError(error); } finally { select.disabled = false; } });
     cell(row).append(select); body.append(row);
@@ -94,7 +95,7 @@ async function loadRules() {
   state.rules = await request('/api/rules'); const body = $('rule-body'); body.replaceChildren();
   for (const item of state.rules) {
     const row = node('tr'); cell(row, item.name, 'metric-main'); cell(row, metricNames[item.metric_code] || item.metric_code); cell(row, `${item.operator} ${formatNumber(item.threshold)}`); cell(row).append(badge(item.severity, severities[item.severity] || item.severity)); cell(row).append(badge(item.enabled ? 'on' : 'off', item.enabled ? 'Включено' : 'Выключено'));
-    const edit = node('button', 'Изменить ↗', 'row-link'); edit.type = 'button'; edit.addEventListener('click', () => openRule(item)); cell(row).append(edit); body.append(row);
+    const edit = node('button', 'Изменить ↗', 'row-link'); edit.hidden = document.body.dataset.admin !== '1'; edit.type = 'button'; edit.addEventListener('click', () => openRule(item)); cell(row).append(edit); body.append(row);
   }
   setEmpty('rule-empty', !state.rules.length, 'Правил пока нет. Создайте первое правило для контроля нагрузки.');
 }

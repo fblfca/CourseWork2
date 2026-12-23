@@ -8,7 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY pyproject.toml ./
 COPY app ./app
-RUN pip install --no-cache-dir . && useradd --create-home --uid 10001 monitor
+RUN pip install --no-cache-dir . && useradd --create-home --uid 10001 monitor && mkdir /home/monitor/reports /home/monitor/copies && chown -R monitor:monitor /home/monitor
 
 # База ожидается через Compose; сервер доступен на внутреннем порту 8000.
 USER monitor

@@ -11,12 +11,18 @@ PGUSER, PGPASSWORD и COLLECTOR_PASSWORD без ручного кодирова�
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Annotated, Literal
 
+import lmdb
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
@@ -25,6 +31,8 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.collector import collect_once
+from app.portal import protect, router
+from app.vault import Vault
 
 Metric = Literal['mean_exec_ms', 'total_exec_ms', 'calls_per_minute', 'shared_blks_read', 'temp_blks_written']
 Status = Literal['new', 'acknowledged', 'resolved']
@@ -47,15 +55,31 @@ class AlertStatus(BaseModel):
     status: Status
 
 
+async def archive_loop(vault):
+    # Временный отказ диска не отменяет следующие проверки срока хранения.
+    while True:
+        try:
+            vault.archive()
+        except (lmdb.Error, OSError, ValueError):
+            logging.getLogger(__name__).exception('Ошибка архивирования отчётов')
+        await asyncio.sleep(60)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Подключения создаются при запуске сервера и закрываются при остановке.
     api_url, collector_url = connection_urls()
     app.state.db = create_engine(api_url, pool_pre_ping=True, connect_args={'connect_timeout': 5})
     app.state.collector = create_engine(collector_url, pool_pre_ping=True, connect_args={'connect_timeout': 5})
+    app.state.vault = Vault()
+    archive_task = asyncio.create_task(archive_loop(app.state.vault))
     try:
         yield
     finally:
+        archive_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await archive_task
+        app.state.vault.db.close()
         app.state.db.dispose()
         app.state.collector.dispose()
 
@@ -77,6 +101,9 @@ def connection_urls():
 
 
 app = FastAPI(title='Мониторинг запросов', version='0.1.0', lifespan=lifespan)
+
+app.middleware('http')(protect)
+app.include_router(router)
 
 # HTML-страница и локальные ресурсы используют тот же сервер и API.
 BASE_DIR = Path(__file__).resolve().parent
@@ -102,10 +129,17 @@ DB = Annotated[Engine, Depends(db_engine)]
 CollectorDB = Annotated[Engine, Depends(collector_engine)]
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    # Стандартный ответ валидации может содержать введённый пароль.
+    if request.url.path in ('/api/login', '/api/register'):
+        return JSONResponse({'detail': 'Имя должно содержать 3–32 символа, пароль – 12–128.'}, 422)
+    return await request_validation_exception_handler(request, error)
+
+
 @app.exception_handler(SQLAlchemyError)
 async def database_error(request: Request, error: SQLAlchemyError):
     # Не возвращаем SQL и параметры клиенту: они могут содержать данные запросов.
-    from fastapi.responses import JSONResponse
     return JSONResponse(status_code=503, content={'detail': 'Ошибка доступа к базе данных'})
 
 

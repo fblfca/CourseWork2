@@ -16,12 +16,11 @@ from sqlalchemy.engine import make_url
 from app.api import app
 
 
-def test_validation_and_openapi():
+def test_validation_and_openapi(client):
     # Некорректный запрос отклоняется до обращения к базе данных.
     from app.api import db_engine
     app.dependency_overrides[db_engine] = lambda: None
     try:
-        client = TestClient(app)
         assert client.get('/openapi.json').status_code == 200
         assert client.post('/api/rules', json={'name': 'ошибка'}).status_code == 422
         assert client.get('/api/intervals?metric=unknown').status_code == 422
@@ -31,13 +30,13 @@ def test_validation_and_openapi():
         app.dependency_overrides.clear()
 
 
-def test_dashboard_and_local_resources():
+def test_dashboard_and_local_resources(client):
     # Шаблон и стили доступны локально без подключения к внешним серверам.
-    client = TestClient(app)
     response = client.get('/')
     assert response.status_code == 200 and 'Обзор запросов' in response.text
     assert client.get('/static/dashboard.js').status_code == 200
     assert client.get('/static/dashboard.css').status_code == 200
+    assert client.get('/static/editorial.css').status_code == 200
     assert client.get('/static/vendor/bootstrap.min.css').status_code == 200
 
 
@@ -62,7 +61,7 @@ def test_compose_connection_settings_preserve_passwords(monkeypatch):
 @pytest.mark.integration
 @pytest.mark.skipif(not os.getenv('TEST_DATABASE_URL') or not os.getenv('TEST_COLLECTOR_URL'),
                     reason='Не настроена выделенная тестовая база')
-def test_api_on_postgres(monkeypatch):
+def test_api_on_postgres(monkeypatch, credentials):
     admin_url = os.environ['TEST_DATABASE_URL']
     collector_url = os.environ['TEST_COLLECTOR_URL']
     assert make_url(admin_url).database == 'coursework_test'
@@ -87,6 +86,7 @@ def test_api_on_postgres(monkeypatch):
             """))
             conn.execute(text("SELECT setval('monitoring.collection_batches_id_seq', 2)"))
         with TestClient(app) as client:
+            assert client.post("/api/login", json=credentials).status_code == 200
             assert client.get('/api/status').json()['extension_installed'] is True
             data = client.get('/api/intervals?metric=mean_exec_ms&start=2026-01-01T12:01:00Z').json()
             assert len(data) == 1 and data[0]['mean_exec_ms'] == 30

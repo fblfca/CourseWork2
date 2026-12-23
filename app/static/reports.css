@@ -1,0 +1,29 @@
+/* Страницы app/templates/reports.html повторяют палитру editorial.css.
+   Формы, диаграммы и каталог работают без внешних шрифтов и библиотек.
+   Имена серий, контрольные суммы и журнал допускают перенос длинных строк. */
+body{margin:0;color:#28211d;background:#f1ece4;font:16px/1.5 "Segoe UI",sans-serif}
+header,form,.tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header{background:#26201d;padding:15px 6%;color:white;border-bottom:4px solid #bc6542}
+header a{color:#f3e5d7;text-decoration:none}header strong{font-size:24px;margin-right:auto}
+strong span{color:#ed996f}main{width:88%;max-width:1350px;margin:42px auto}
+small{font-weight:bold;letter-spacing:1.6px;color:#834128}
+h1{font-size:clamp(30px,4vw,48px);letter-spacing:-.04em;margin:4px 0}
+a,summary{color:#813618;font-weight:600;cursor:pointer}
+output:not(:empty){position:sticky;top:8px;display:block;padding:14px;background:#ffe0cc;z-index:2}
+.narrow{margin:9vh auto;max-width:530px;padding:4%;background:#fffcf8;border-top:4px solid #a35436}
+.narrow label{width:100%}form{align-items:flex-end;margin:22px 0}header form{margin:0}
+input,select,button{box-sizing:border-box;font:inherit;border:1px solid #c8b9ac;padding:9px 13px;border-radius:3px}
+label{font-size:14px;font-weight:600}label input:not([type=checkbox]),select{margin-top:4px;display:block;width:100%}
+button{color:white;background:#873d26;cursor:pointer;border-color:transparent}.light{background:#e8d9ca;color:#562712}
+button:hover{background:#643420;color:white}.tools{margin:30px 0 12px}.tools select{width:auto;margin:0}
+.tools input[type=search]{flex:1;min-width:220px}
+/* Спаренные столбцы показывают индекс и объём при каждом пересчёте. */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);background:#fffaf4;border-block:1px solid #d5c6b8}
+.grid>div{padding:18px 24px;border-right:1px solid #e4d8cf}.grid p{margin:5px 0}
+b{display:block;font:600 36px/1.5 Georgia}meter{display:block;width:100%}
+.bars{display:flex;height:52px;align-items:end;gap:2px;margin:6px 0}
+i{background:#994321;width:10px}i:nth-child(even){background:#ae9079;margin-right:4px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;background:#fffaf4}
+td,th{padding:14px;border-bottom:1px solid #d6cabd}th{background:#392d27;color:white}
+main>details{border-bottom:1px solid #c8b9ac;padding:18px 0;overflow:auto}code{overflow-wrap:anywhere}
+@media(max-width:850px){.grid{grid-template-columns:1fr}main{width:94%;margin:20px auto}header{gap:10px;font-size:14px}td{min-width:100px}}

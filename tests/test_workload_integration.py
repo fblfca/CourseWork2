@@ -24,7 +24,7 @@ from app.workload import run_workload
 @pytest.mark.integration
 @pytest.mark.skipif(not os.getenv('TEST_DATABASE_URL') or not os.getenv('TEST_COLLECTOR_URL'),
                     reason='Не настроена выделенная тестовая база')
-def test_seed_workload_and_monitoring(monkeypatch):
+def test_seed_workload_and_monitoring(monkeypatch, credentials):
     admin_url, collector_url = os.environ['TEST_DATABASE_URL'], os.environ['TEST_COLLECTOR_URL']
     assert make_url(admin_url).database == 'coursework_test'
     assert make_url(collector_url).database == 'coursework_test'
@@ -60,6 +60,7 @@ def test_seed_workload_and_monitoring(monkeypatch):
         monkeypatch.setenv('API_DATABASE_URL', admin_url)
         monkeypatch.setenv('COLLECTOR_DATABASE_URL', collector_url)
         with TestClient(app) as client:
+            assert client.post("/api/login", json=credentials).status_code == 200
             response = client.get('/api/intervals?metric=calls_per_minute&limit=200')
             assert response.status_code == 200
             queries = [item['query_text'] for item in response.json()]

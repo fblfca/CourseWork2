@@ -1,0 +1,80 @@
+/* Индивидуальное оформление интерфейса мониторинга.
+   Дополняет dashboard.css и локальный Bootstrap, не меняя поведение
+   dashboard.js и маршруты app/api.py. Тёплая монохромная палитра,
+   выразительная типографика и открытые таблицы создают рабочий журнал;
+   расположение элементов остаётся удобным на узких экранах. */
+:root { --ink:#27211d; --muted:#70665c; --green:#873d26; --line:#ddd4c8; --paper:#f1ece4; --side:#26201d; }
+body { background:#f1ece4; color:var(--ink); font-family:"Segoe UI",Arial,sans-serif; }
+.sidebar { background:#26201d; border-right:4px solid #bc6542; }
+.brand-mark { background:#d68a64; color:#27211d; border-radius:3px; }
+.brand-mark span { color:#6f301d; }
+.brand small,.nav-label,.sidebar-bottom small { color:#cab8a7; }
+.side-nav .nav-item { color:#ddd1c6; border-radius:3px; }
+.side-nav .nav-item:hover,.side-nav .nav-item.active { background:#45352e; color:#fff; }
+.side-nav .nav-item.active { box-shadow:inset 3px 0 #e18b60; }
+.nav-count { background:#65483b; color:#fff4ea; }
+.sidebar-bottom { border-color:#5b4b42; color:#e4d8cb; }
+.topbar { background:#eee7dd; border-color:#d6cabd; color:#5f534a; }
+.topbar-label,.topbar-separator { color:#817367; }
+.topbar-right a { color:#733a25; }
+.topbar-tag { color:#713c29; background:#e9d8c8; border-radius:2px; }
+.content-wrap { max-width:1510px; }
+.page-index { min-width:118px; border-left:1px solid #bba593; padding-left:17px; color:#8d593f; }
+.page-index span { display:block; font-size:9px; font-weight:700; letter-spacing:1.2px; margin-bottom:8px; }
+.page-index strong { color:#372a23; font:normal 19px/1.05 Georgia,"Times New Roman",serif; letter-spacing:1px; }
+.overview-actions { display:flex; align-items:center; gap:16px; }
+.page-heading h1 { font-family:Georgia,"Times New Roman",serif; font-weight:normal; letter-spacing:-1.7px; }
+.eyebrow { color:#984c2f; }
+.eyebrow-dot { background:#bf6340; }
+.heading-dot { color:#b95232; }
+.page-heading p,.section-heading p,.panel-title p { color:#6e635a; }
+.btn.primary-action { background:#9f492f; border-color:#9f492f; color:#fff; border-radius:3px; }
+.btn.primary-action:hover { background:#7c3522; border-color:#7c3522; color:#fff; }
+.summary-card { background:#faf6ef; border:1px solid #dcd1c4; border-top:3px solid #bb6544; border-radius:2px; }
+.summary-card:nth-child(2) { border-top-color:#6f5b4e; }
+.summary-card:nth-child(3) { border-top-color:#b2946b; }
+.card-label { color:#75685c; }
+.card-label span { color:#a66a50; }
+.summary-value { color:#2b211b; font-family:Georgia,"Times New Roman",serif; font-weight:normal; }
+.summary-foot { color:#70655a; }
+.status-dot.good { background:#9c4a2d; }
+.status-dot.bad { background:#b22820; }
+.section-heading h2,.panel-title h2,.dialog-header h2 { font-family:Georgia,"Times New Roman",serif; font-size:23px; font-weight:normal; }
+.muted { color:#83766a; }
+.section-count { background:#e1d5c6; color:#6a4b3b; border-radius:2px; }
+.text-action,.row-link { color:#913e25; }
+.panel { background:#faf7f1; border-color:#d8cdbf; border-radius:2px; box-shadow:0 6px 22px #563d2910; }
+.filter-bar { background:#f7f1e9; border-color:#ddd3c7; }
+.filter-bar label { color:#77695c; }
+.filter-bar .form-control,.filter-bar .form-select { background-color:#fffcf7; border-color:#cfc2b3; color:#312822; border-radius:2px; }
+.btn.filter-button { background:#e8d2bf; color:#713b28; border-radius:2px; }
+.data-table th { background:#eee4d8; color:#685a4f; }
+.data-table td { border-color:#e8ded3; color:#4e4138; }
+.data-table tbody tr:hover { background:#f4ece2; }
+.query-text,.metric-main { color:#2e2520; }
+.query-sub { color:#786b61; }
+.badge-soft { background:#eee3d7; color:#69432d; border-radius:2px; }
+.badge-soft.warning { background:#f3dec2; color:#75461e; }
+.badge-soft.critical { background:#f4d7cf; color:#932d21; }
+.badge-soft.off { background:#ebe7e0; color:#605a53; }
+.inline-select,.pager { border-color:#d2c5b7; color:#5e4132; background:#fffcf7; border-radius:2px; }
+.empty-state,.table-footer { color:#756a5f; }
+.table-footer { border-color:#e2d7ca; }
+.hint { background:#e9dfd0; border-color:#dbcbb8; color:#68564a; border-radius:2px; }
+.hint>span { border-color:#9d715b; }
+.hint strong { color:#6f3a29; }
+.page-footer { border-color:#d9cec1; color:#796c61; }
+.notice { background:#f2e5d6; border-color:#dfc7b1; color:#663921; border-radius:2px; }
+.notice.error { background:#f8e4de; border-color:#e4b7a9; color:#8d2d20; }
+.app-dialog { border-radius:3px; }
+.app-dialog::backdrop { background:#231912bb; }
+.close-dialog { background:#f1e8dc; color:#654938; border-radius:2px; }
+.rule-form label { color:#59483a; }
+.snapshot-query { background:#f3eadf; color:#30231d; border-radius:2px; }
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible { outline:3px solid #bb6544!important; }
+/* Существующие точки перелома dashboard.css сохраняют расположение элементов. */
+@media(max-width:850px) { .page-index { display:none; } .overview-actions { flex-wrap:wrap; gap:8px; } }
+@media(max-width:540px) { .section-heading,.panel-title { align-items:flex-start; flex-direction:column; gap:16px; } }
+
+/* Доступ аналитика ограничен на сервере. Скрываем недоступные команды. */
+body[data-admin="0"] :is(#collect-button, #new-rule) { display:none !important; }
